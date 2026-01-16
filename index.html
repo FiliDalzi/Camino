@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Camino</title>
+    <style>
+        :root {
+
+            --video-width: 36%;
+            --video-height: 100%;
+            --video-shift-x: 2.3%;
+            --video-shift-y: -2.5%;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #000;
+            overflow: hidden;
+        }
+
+        .container {
+            position: fixed;
+            inset: 0;
+        }
+
+        .video-frame {
+            position: absolute;
+            top: calc(50% + var(--video-shift-y));
+            left: calc(50% + var(--video-shift-x));
+            width: var(--video-width);
+            height: var(--video-height);
+            transform: translate(-50%, -50%) rotate(0.9deg) scale(1.02);
+            overflow: hidden;
+            border-radius: 18px;
+            background: #000;
+            z-index: 2;
+            outline: 2px solid black;
+        }
+
+        .video-frame iframe {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            border: 0;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+            transform: scale(1.02);
+        }
+
+        .theater {
+            position: absolute;
+            inset: 0;
+            background: url("http://mattcannon.games/codepen/cozy/cozy.png") center /
+                cover no-repeat;
+            z-index: 10;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="video-frame" data-video-id="L_LUpnjgPso"
+ data-start="0" data-earlycut="11"></div>
+        <div class="theater"></div>
+
+        <script>
+document.addEventListener("DOMContentLoaded", () => {
+    const frame = document.querySelector(".video-frame");
+    const id = frame.dataset.videoId;
+    if (!id) return;
+
+    const start = Number(frame.dataset.start || 0);
+    const earlyCut = Number(frame.dataset.earlycut || 11);
+
+    const iframe = document.createElement("iframe");
+    iframe.id = "yt-embed";
+    iframe.allow = "autoplay; encrypted-media; picture-in-picture";
+    iframe.allowFullscreen = true;
+
+    // autoplay muto (obbligatorio)
+    iframe.src = `https://www.youtube.com/embed/${id}?autoplay=1&mute=1&controls=0&playsinline=1&enablejsapi=1&origin=${location.origin}`;
+    frame.appendChild(iframe);
+
+    let player;
+    let audioUnlocked = false;
+
+    function init() {
+        player = new YT.Player("yt-embed", {
+            events: {
+                onReady: (e) => {
+                    e.target.seekTo(start, true);
+                    e.target.playVideo();
+                    iframe.style.opacity = "1";
+                },
+                onStateChange: (e) => {
+                    if (e.data === YT.PlayerState.ENDED) {
+                        e.target.seekTo(start, true);
+                    }
+                }
+            }
+        });
+
+        // 🔊 sblocca audio al primo click
+        document.addEventListener("click", () => {
+            if (!audioUnlocked && player) {
+                player.unMute();
+                player.setVolume(100);
+                audioUnlocked = true;
+            }
+        }, { once: true });
+
+        let LoopEnd = null;
+        setInterval(() => {
+            if (!LoopEnd && player.getDuration) {
+                const d = player.getDuration();
+                if (d > 0) LoopEnd = Math.max(start, d - earlyCut);
+            }
+
+            if (player.getPlayerState &&
+                player.getPlayerState() === YT.PlayerState.PLAYING) {
+                const t = player.getCurrentTime();
+                if (LoopEnd && t >= LoopEnd - 0.15) {
+                    player.seekTo(start, true);
+                }
+            }
+        }, 120);
+    }
+
+    if (!(window.YT && window.YT.Player)) {
+        const tag = document.createElement("script");
+        tag.src = "https://www.youtube.com/iframe_api";
+        document.head.appendChild(tag);
+        window.onYouTubeIframeAPIReady = init;
+    } else {
+        init();
+    }
+});
+</script>
+
+
+    </div>
+</body>
+</html>
